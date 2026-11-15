@@ -1,0 +1,123 @@
+{
+  "symptoms": {
+    "high_failed_login_rate": {
+      "description": "A single source produced a high rate of failed logins",
+      "evaluator": "grouped_threshold",
+      "params": {"type": "auth_failure", "group_by": "src_ip", "min_count": 10}
+    },
+    "failed_logins_from_external_ip": {
+      "description": "Failed logins came from a non-internal IP address",
+      "evaluator": "match_events",
+      "params": {"type": "auth_failure", "where": {"src_ip": {"not_startswith": ["10.", "192.168.", "172.16."]}}, "min_count": 10}
+    },
+    "login_success_after_failures": {
+      "description": "The same source logged in successfully after repeated failures",
+      "evaluator": "success_after_failures",
+      "params": {"min_failures": 10}
+    },
+    "outbound_suspicious_port": {
+      "description": "Outbound traffic to a port commonly used by reverse shells (e.g. 4444)",
+      "evaluator": "match_events",
+      "params": {"type": "network_conn", "where": {"dst_port": {"in": [4444, 1337, 31337]}}, "min_count": 1}
+    },
+    "periodic_beaconing": {
+      "description": "Connections to one destination repeat at near-constant intervals",
+      "evaluator": "periodic_beacon",
+      "params": {"type": "network_conn", "group_by": "dst_ip", "min_count": 5, "max_jitter_ratio": 0.1}
+    },
+    "newly_registered_domain_lookup": {
+      "description": "The host resolved a domain registered within the last 7 days",
+      "evaluator": "match_events",
+      "params": {"type": "dns", "where": {"age_days": {"lte": 7}}, "min_count": 1}
+    },
+    "high_cpu_unknown_process": {
+      "description": "An unrecognised process is using very high CPU",
+      "evaluator": "match_events",
+      "params": {"type": "process_metric", "where": {"cpu": {"gte": 80}, "known": false}, "min_count": 2}
+    },
+    "persistence_mechanism_created": {
+      "description": "A new startup or persistence entry was created",
+      "evaluator": "match_events",
+      "params": {"type": "persistence", "min_count": 1}
+    },
+    "admin_group_modified_unauthorized": {
+      "description": "Someone outside the approved admin team changed a privileged group",
+      "evaluator": "match_events",
+      "params": {"type": "group_change", "where": {"group": {"in": ["Administrators", "sudo", "wheel", "root"]}, "actor": {"not_in": ["admin_ops", "svc_deploy"]}}, "min_count": 1}
+    },
+    "root_shell_by_nonadmin": {
+      "description": "A non-admin user started a root shell through sudo",
+      "evaluator": "match_events",
+      "params": {"type": "sudo", "where": {"command": {"in": ["/bin/bash", "/bin/sh", "su -"]}, "user": {"not_in": ["admin_ops"]}}, "min_count": 1}
+    }
+  },
+  "goals": {
+    "brute_force_attack": {
+      "label": "Brute-force attack",
+      "severity": "high",
+      "description": "Automated password guessing against an exposed login service.",
+      "mitre": ["T1110 Brute Force"],
+      "remediation": [
+        {"priority": 1, "action": "Block the source IP", "detail": "Add the attacking address to the firewall deny list and the WAF blocklist."},
+        {"priority": 2, "action": "Enforce rate limiting", "detail": "Enable fail2ban or account lockout after 5 failures in 10 minutes."},
+        {"priority": 3, "action": "Require MFA", "detail": "Turn on multi-factor authentication for all remote logins."}
+      ]
+    },
+    "credential_compromise": {
+      "label": "Compromised credentials",
+      "severity": "critical",
+      "description": "A brute-force attack succeeded and the attacker holds a valid account.",
+      "mitre": ["T1110 Brute Force", "T1078 Valid Accounts"],
+      "remediation": [
+        {"priority": 1, "action": "Rotate credentials", "detail": "Reset the password and revoke tokens and SSH keys for the account that logged in."},
+        {"priority": 2, "action": "Terminate active sessions", "detail": "Kill every session opened by the compromised account."},
+        {"priority": 3, "action": "Block the source IP", "detail": "Deny the attacking address at the perimeter."},
+        {"priority": 4, "action": "Audit account activity", "detail": "Review commands, files, and logins made since the first success."}
+      ]
+    },
+    "c2_beaconing": {
+      "label": "Command-and-control beaconing",
+      "severity": "high",
+      "description": "The host contacts an external server on a regular schedule, typical of malware check-ins.",
+      "mitre": ["T1071 Application Layer Protocol", "T1571 Non-Standard Port"],
+      "remediation": [
+        {"priority": 1, "action": "Block the destination", "detail": "Deny the destination IP and domain at the firewall and DNS resolver."},
+        {"priority": 2, "action": "Isolate the host", "detail": "Move the host to a quarantine VLAN until it is investigated."},
+        {"priority": 3, "action": "Capture evidence", "detail": "Save memory and disk images before any cleanup."}
+      ]
+    },
+    "malware_infection": {
+      "label": "Malware infection",
+      "severity": "critical",
+      "description": "A malicious process is running on the host, often with network callbacks and persistence.",
+      "mitre": ["T1059 Command and Scripting Interpreter", "T1547 Boot or Logon Autostart"],
+      "remediation": [
+        {"priority": 1, "action": "Isolate the host", "detail": "Disconnect the host from the network now."},
+        {"priority": 2, "action": "Kill and quarantine the process", "detail": "Stop the unknown process and quarantine its binary for analysis."},
+        {"priority": 3, "action": "Remove persistence", "detail": "Delete the autostart entry the malware created."},
+        {"priority": 4, "action": "Reimage and rotate secrets", "detail": "Rebuild the host from a clean image and rotate any credentials it held."}
+      ]
+    },
+    "privilege_escalation": {
+      "label": "Privilege escalation",
+      "severity": "high",
+      "description": "A standard user gained administrator or root rights without approval.",
+      "mitre": ["T1548 Abuse Elevation Control Mechanism", "T1078 Valid Accounts"],
+      "remediation": [
+        {"priority": 1, "action": "Revoke elevated rights", "detail": "Remove the user from the privileged group and end their root sessions."},
+        {"priority": 2, "action": "Rotate credentials", "detail": "Reset the user's credentials and any secrets readable by root on the host."},
+        {"priority": 3, "action": "Review sudoers and group changes", "detail": "Check sudoers files and group membership across hosts for other unapproved changes."}
+      ]
+    }
+  },
+  "rules": [
+    {"id": "R1", "goal": "brute_force_attack", "if": ["high_failed_login_rate", "failed_logins_from_external_ip"], "cf": 0.9, "description": "Many failures from one external source indicate password guessing."},
+    {"id": "R2", "goal": "credential_compromise", "if": ["brute_force_attack", "login_success_after_failures"], "cf": 0.95, "description": "A brute-force attack followed by a success from the same source means the guess worked."},
+    {"id": "R3", "goal": "c2_beaconing", "if": ["outbound_suspicious_port", "periodic_beaconing"], "cf": 0.9, "description": "Regular traffic on a reverse-shell port is a strong beacon signal."},
+    {"id": "R3b", "goal": "c2_beaconing", "if": ["periodic_beaconing", "newly_registered_domain_lookup"], "cf": 0.7, "description": "Regular traffic plus a freshly registered domain is a weaker beacon signal."},
+    {"id": "R4", "goal": "malware_infection", "if": ["c2_beaconing", "high_cpu_unknown_process"], "cf": 0.95, "description": "Beaconing plus an unknown busy process points to active malware."},
+    {"id": "R4b", "goal": "malware_infection", "if": ["high_cpu_unknown_process", "persistence_mechanism_created"], "cf": 0.8, "description": "An unknown busy process that also installed persistence is suspicious on its own."},
+    {"id": "R5", "goal": "privilege_escalation", "if": ["admin_group_modified_unauthorized", "root_shell_by_nonadmin"], "cf": 0.95, "description": "An unapproved group change plus a root shell shows the rights were used."},
+    {"id": "R5b", "goal": "privilege_escalation", "if": ["admin_group_modified_unauthorized"], "cf": 0.7, "description": "An unapproved privileged group change alone is a likely escalation."}
+  ]
+}
