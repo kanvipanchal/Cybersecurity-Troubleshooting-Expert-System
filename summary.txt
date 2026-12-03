@@ -1,0 +1,218 @@
+🎯 Project Summary: Cybersecurity Troubleshooting Expert System
+
+  What This Project Does
+
+  This is a rule-based expert system that diagnoses simulated security incidents using backward chaining inference. Think of it as a
+  "Cybersecurity Dr. House" — you give it a hypothesis (e.g., "Malware infection"), and it works backward from that hypothesis to determine
+  what evidence must exist, then checks the logs to see if that evidence is actually present.
+
+  ---
+
+  Architecture Overview
+
+  ┌─────────────────────────────────────────────────────────────────┐
+  │                      FRONTEND (Expo + React Native)             │
+  │  • IncidentPicker  • HypothesisPicker  • LogPreview             │
+  │  • ReasoningTrace  • Verdict + RemediationList                  │
+  └──────────────────────────┬──────────────────────────────────────┘
+                             │ REST API (JSON)
+                             ▼
+  ┌─────────────────────────────────────────────────────────────────┐
+  │                      BACKEND (FastAPI + Python)                 │
+  │  • main.py           - API endpoints (health, incidents, diagnose)
+  │  • engine.py         - Backward-chaining inference engine
+  │  • knowledge_base.py - Loads/validates rules.json (circular check)
+  │  • evaluators.py     - 4 symptom evaluators (pure functions)
+  │  • store.py          - Loads mock incidents.json
+  └──────────────────────────┬──────────────────────────────────────┘
+                             │
+                             ▼
+  ┌─────────────────────────────────────────────────────────────────┐
+  │                         DATA (JSON)                             │
+  │  • rules.json     - 10 symptoms, 5 goals, 7 rules              │
+  │  • incidents.json - 4 synthetic incidents with log events      │
+  └─────────────────────────────────────────────────────────────────┘
+
+  ---
+
+  Core Concepts You Should Explain
+
+  1. Backward Chaining (The "How It Works" Slide)
+
+  User hypothesizes: "malware_infection"
+       │
+       ▼
+  Rule R4: malware_infection ← c2_beaconing + high_cpu_unknown_process
+       │
+       ├─▶ c2_beaconing
+       │     Rule R3: c2_beaconing ← outbound_suspicious_port + periodic_beaconing
+       │     ├─▶ outbound_suspicious_port → CHECK: port 4444 in logs? ✓
+       │     └─▶ periodic_beaconing → CHECK: regular intervals? ✓ (every ~30s, 2% jitter)
+       │
+       └─▶ high_cpu_unknown_process → CHECK: unknown process >80% CPU? ✓ (svchost32.exe 96%)
+       │
+       ▼
+  RESULT: malware_infection PROVEN at 86% confidence
+
+  2. The 4 Evaluators (Symptom Testers)
+
+  ┌────────────────────────┬────────────────────────────────────────────────────────────┐
+  │       Evaluator        │                      What It Detects                       │
+  ├────────────────────────┼────────────────────────────────────────────────────────────┤
+  │ match_events           │ Simple pattern match (e.g., "port 4444 seen")              │
+  ├────────────────────────┼────────────────────────────────────────────────────────────┤
+  │ grouped_threshold      │ Count by group (e.g., "10+ failed logins from same IP")    │
+  ├────────────────────────┼────────────────────────────────────────────────────────────┤
+  │ success_after_failures │ Brute-force success (fail ×10 → then success from same IP) │
+  ├────────────────────────┼────────────────────────────────────────────────────────────┤
+  │ periodic_beacon        │ C2 beaconing (regular intervals, low jitter)               │
+  └────────────────────────┴────────────────────────────────────────────────────────────┘
+
+  3. The 5 Diagnosable Threats (Goals)
+
+  ┌───────────────────────┬──────────┬──────────────┬────────────────────┐
+  │         Goal          │ Severity │ MITRE ATT&CK │     Key Rules      │
+  ├───────────────────────┼──────────┼──────────────┼────────────────────┤
+  │ brute_force_attack    │ High     │ T1110        │ R1                 │
+  ├───────────────────────┼──────────┼──────────────┼────────────────────┤
+  │ credential_compromise │ Critical │ T1110, T1078 │ R2 (depends on R1) │
+  ├───────────────────────┼──────────┼──────────────┼────────────────────┤
+  │ c2_beaconing          │ High     │ T1071, T1571 │ R3, R3b            │
+  ├───────────────────────┼──────────┼──────────────┼────────────────────┤
+  │ malware_infection     │ Critical │ T1059, T1547 │ R4, R4b            │
+  ├───────────────────────┼──────────┼──────────────┼────────────────────┤
+  │ privilege_escalation  │ High     │ T1548, T1078 │ R5, R5b            │
+  └───────────────────────┴──────────┴──────────────┴────────────────────┘
+
+  ---
+
+  The 4 Test Incidents (Demo Cases)
+
+  ┌──────────┬────────────┬──────────────────────────────────────────────────────────────────────────────┬─────────────────────────────────┐
+  │ Incident │    Host    │                                   Scenario                                   │       Expected Diagnosis        │
+  ├──────────┼────────────┼──────────────────────────────────────────────────────────────────────────────┼─────────────────────────────────┤
+  │ INC-001  │ SRV-WEB01  │ SSH brute-force from 203.0.113.45 → succeeds as deploy                       │ ✅ Brute-force, ✅ Credential   │
+  │          │            │                                                                              │ Compromise                      │
+  ├──────────┼────────────┼──────────────────────────────────────────────────────────────────────────────┼─────────────────────────────────┤
+  │ INC-002  │ WS-014     │ Unknown svchost32.exe at 96% CPU, beaconing to 198.51.100.77:4444 every      │ ✅ C2 Beaconing, ✅ Malware     │
+  │          │            │ ~30s, persistence via registry                                               │ Infection                       │
+  ├──────────┼────────────┼──────────────────────────────────────────────────────────────────────────────┼─────────────────────────────────┤
+  │ INC-003  │ SRV-APP02  │ User jsmith added to sudo group by self, then runs /bin/bash and cat         │ ✅ Privilege Escalation         │
+  │          │            │ /etc/shadow                                                                  │                                 │
+  ├──────────┼────────────┼──────────────────────────────────────────────────────────────────────────────┼─────────────────────────────────┤
+  │ INC-004  │ SRV-FILE01 │ Nightly backup (known process backup.exe, internal IP, old domain)           │ ❌ Nothing (benign false        │
+  │          │            │                                                                              │ positive test)                  │
+  └──────────┴────────────┴──────────────────────────────────────────────────────────────────────────────┴─────────────────────────────────┘
+
+  ---
+
+  Key Technical Highlights for Your Presentation
+
+  ┌─────────────────────────┬─────────────────────────────────────────────────────────────────────────────────┐
+  │         Feature         │                              Implementation Detail                              │
+  ├─────────────────────────┼─────────────────────────────────────────────────────────────────────────────────┤
+  │ Safety                  │ Zero network access, zero shell execution, synthetic RFC 5737 IPs only          │
+  ├─────────────────────────┼─────────────────────────────────────────────────────────────────────────────────┤
+  │ Circular Rule Detection │ DFS cycle detection at KB load time (knowledge_base.py:56-69)                   │
+  ├─────────────────────────┼─────────────────────────────────────────────────────────────────────────────────┤
+  │ Memoization             │ Caches proven/failed goals to avoid re-computation (engine.py:33-36)            │
+  ├─────────────────────────┼─────────────────────────────────────────────────────────────────────────────────┤
+  │ Confidence Calculation  │ rule.cf × min(condition_confidences) — weakest link determines strength         │
+  ├─────────────────────────┼─────────────────────────────────────────────────────────────────────────────────┤
+  │ Traceability            │ Every step recorded with depth, kind, status, evidence IDs                      │
+  ├─────────────────────────┼─────────────────────────────────────────────────────────────────────────────────┤
+  │ Validation              │ Startup validates: unknown evaluators, bad operators, circular rules, CF bounds │
+  └─────────────────────────┴─────────────────────────────────────────────────────────────────────────────────┘
+
+  ---
+
+  API Endpoints (For Live Demo)
+
+  ┌────────┬──────────────────────────┬──────────────────────────────────────────────────────────────────┐
+  │ Method │         Endpoint         │                             Use Case                             │
+  ├────────┼──────────────────────────┼──────────────────────────────────────────────────────────────────┤
+  │ GET    │ /api/health              │ Shows rule count, "mock-data-only" mode                          │
+  ├────────┼──────────────────────────┼──────────────────────────────────────────────────────────────────┤
+  │ GET    │ /api/incidents           │ List 4 incidents with suggested hypotheses                       │
+  ├────────┼──────────────────────────┼──────────────────────────────────────────────────────────────────┤
+  │ GET    │ /api/incidents/{id}/logs │ View raw log events                                              │
+  ├────────┼──────────────────────────┼──────────────────────────────────────────────────────────────────┤
+  │ GET    │ /api/goals               │ List 5 hypotheses with severity, MITRE, remediation              │
+  ├────────┼──────────────────────────┼──────────────────────────────────────────────────────────────────┤
+  │ POST   │ /api/diagnose            │ {incident_id, goal} → full verdict, trace, evidence, remediation │
+  └────────┴──────────────────────────┴──────────────────────────────────────────────────────────────────┘
+
+  ---
+
+  Demo Flow (5-Minute Presentation Script)
+
+  1. Open Frontend → Show "Security troubleshooting assistant"
+  2. Pick INC-002 (slow workstation) → logs replay automatically
+  3. Select "Malware infection" → Click "Run diagnosis"
+  4. Show Verdict → 86% confidence, Critical severity
+  5. Show Reasoning Trace → Step-by-step: GOAL → RULE → CHECK → CONCLUDE
+  6. Show Remediation → 4 prioritized actions (isolate, kill, remove persistence, reimage)
+  7. Contrast with INC-004 → Same hypothesis, but REJECTED (backup process is known)
+
+  ---
+
+  How to Extend (If Asked)
+
+  ▎ "All rules live in backend/data/rules.json. To add a new detection: define a symptom with one of the 4 evaluators, add it to a rule's if 
+  ▎ list. The server validates everything at startup — unknown names, bad operators, circular chains."
+
+  ---
+
+  Files You'll Likely Reference
+
+  - Architecture diagram: README.md (lines 12-29)
+  - Inference logic: backend/app/engine.py (lines 32-80)
+  - Rule validation: backend/app/knowledge_base.py (lines 37-69)
+  - Evaluators: backend/app/evaluators.py (lines 55-106)
+  - Frontend trace viz: frontend/src/components/ReasoningTrace.tsx
+  - Test cases: backend/tests/test_engine.py (lines 11-23)
+
+  ---
+
+  This is a complete, production-style expert system — not a toy. The backward-chaining engine, memoization, circular detection, confidence
+  propagation, and full audit trace are all real techniques used in production expert systems. Good luck with your presentation! 🚀 
+
+
+
+● ┌─────────────────────────────┬───────────────────────────────────────────────────────────────────┐
+  │       Syllabus Topic        │                     Implementation in Project                     │
+  ├─────────────────────────────┼───────────────────────────────────────────────────────────────────┤
+  │ Backward Chaining (Module   │ Recursive goal-reduction engine with memoization, short-circuit   │
+  │ 3)                          │ evaluation, and full audit trace in engine.py:32-80.              │
+  ├─────────────────────────────┼───────────────────────────────────────────────────────────────────┤
+  │ Certainty Factors /         │ MYCIN-style CF propagation: rule_cf × min(condition_cfs) computed │
+  │ Reasoning under Uncertainty │  at each rule firing (engine.py:72).                              │
+  │  (Module 3)                 │                                                                   │
+  ├─────────────────────────────┼───────────────────────────────────────────────────────────────────┤
+  │ Propositional Logic / Horn  │ Rules encoded as goal ← condition₁ ∧ condition₂ … in rules.json;  │
+  │ Clauses (Module 3)          │ validated as acyclic Horn clauses at load.                        │
+  ├─────────────────────────────┼───────────────────────────────────────────────────────────────────┤
+  │ Expert System Architecture  │ Clean separation: rules.json (KB), engine.py (Inference Engine),  │
+  │ (Module 4)                  │ React Native frontend (UI) — all independent.                     │
+  ├─────────────────────────────┼───────────────────────────────────────────────────────────────────┤
+  │ Knowledge Base & Validation │ Declarative JSON KB with startup validation: unknown evaluators,  │
+  │  (Module 4)                 │ bad operators, circular rules, CF bounds                          │
+  │                             │ (knowledge_base.py:37-69).                                        │
+  ├─────────────────────────────┼───────────────────────────────────────────────────────────────────┤
+  │ Explanation Facility        │ Animated step-by-step trace (GOAL→RULE→CHECK→CONCLUDE/FAIL) with  │
+  │ (Module 4)                  │ evidence IDs, depth, and confidence at each node.                 │
+  ├─────────────────────────────┼───────────────────────────────────────────────────────────────────┤
+  │ Rule-Based Expert System    │ 10 symptoms, 5 goals, 7 rules with CFs; separate evaluators for   │
+  │ (Module 4)                  │ pattern match, grouping, brute-force success, periodic beaconing. │
+  ├─────────────────────────────┼───────────────────────────────────────────────────────────────────┤
+  │ Knowledge Engineering       │ Domain modeling → rule authoring (rules.json) → synthetic case    │
+  │ Lifecycle (Module 4)        │ generation (generate_mock_data.py) → automated test validation    │
+  │                             │ (test_engine.py).                                                 │
+  ├─────────────────────────────┼───────────────────────────────────────────────────────────────────┤
+  │ Problem Domain vs Knowledge │ Cybersecurity incidents (incidents.json) as problem domain;       │
+  │  Domain (Module 4)          │ diagnostic rules (rules.json) as knowledge domain — fully         │
+  │                             │ decoupled.                                                        │
+  ├─────────────────────────────┼───────────────────────────────────────────────────────────────────┤
+  │ Narrow AI / Intelligent     │ Specialized diagnostic agent for one task (security triage);      │
+  │ Agent (Module 1)            │ model-based reasoning over a static KB — no learning, no search.  │
+  └─────────────────────────────┴───────────────────────────────────────────────────────────────────┘

@@ -30,12 +30,26 @@ cyber-expert-system/
 
 ## Run the backend (Python 3.10+)
 
+In PowerShell:
+
+```powershell
+cd backend
+py -3 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements-dev.txt
+python -m pytest                                          # optional: verify the engine
+python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+In Bash:
+
 ```bash
 cd backend
-python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
-pip install -r requirements-dev.txt
-pytest                                                  # optional: verify the engine
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+python -m pytest                                          # optional: verify the engine
+python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000        #this to run 
 ```
 
 Docs at http://localhost:8000/docs. Regenerate mock data with `python scripts/generate_mock_data.py`.
