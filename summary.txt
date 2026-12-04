@@ -44,7 +44,7 @@
        ▼
   Rule R4: malware_infection ← c2_beaconing + high_cpu_unknown_process
        │
-       ├─▶ c2_beaconing
+       ├─▶ c2_beaconing 
        │     Rule R3: c2_beaconing ← outbound_suspicious_port + periodic_beaconing
        │     ├─▶ outbound_suspicious_port → CHECK: port 4444 in logs? ✓
        │     └─▶ periodic_beaconing → CHECK: regular intervals? ✓ (every ~30s, 2% jitter)
@@ -216,3 +216,69 @@
   │ Narrow AI / Intelligent     │ Specialized diagnostic agent for one task (security triage);      │
   │ Agent (Module 1)            │ model-based reasoning over a static KB — no learning, no search.  │
   └─────────────────────────────┴───────────────────────────────────────────────────────────────────┘
+
+
+
+Backward Chaining: Starts from a hypothesis (goal) and works backward to find which symptoms must be
+  true, recursively proving each sub-goal until reaching testable evidence in the logs.
+
+  Files implementing it:
+  1. backend/app/engine.py — Core _Session.prove() method (lines 32–80) handles recursive goal
+     reduction, memoization, rule firing, and trace generation.
+  2. backend/app/knowledge_base.py — Loads/validates the rule graph (rules_for(), circular chain
+     detection at lines 56–69) that the engine traverses.
+
+
+
+Expert System: A computer system that emulates a human expert’s decision-making by separating
+  knowledge (what to know) from reasoning (how to think), providing explanations for its conclusions.
+
+  Rule-Based Expert System: An expert system where knowledge is encoded as IF-THEN rules (with certainty
+  factors) and an inference engine chains them forward or backward to derive conclusions.
+
+  Files implementing it:
+  1. backend/app/knowledge_base.py — Knowledge Base: loads/validates rules.json (symptoms, goals,
+     rules).
+  2. backend/app/engine.py — Inference Engine: backward-chaining interpreter that runs the rules.
+  3. backend/data/rules.json — Explicit Rule Base: 10 symptoms, 5 goals, 7 rules with CFs (editable
+     without code changes).
+
+  Rule-Based Expert System: An expert system where knowledge is encoded as IF-THEN rules (with certainty
+  factors) and an inference engine chains them forward or backward to derive conclusions.
+
+  Files implementing it:
+  1. backend/app/knowledge_base.py — Knowledge Base: loads/validates rules.json (symptoms, goals,
+     rules).
+  2. backend/app/engine.py — Inference Engine: backward-chaining interpreter that runs the rules.
+  3. backend/data/rules.json — Explicit Rule Base: 10 symptoms, 5 goals, 7 rules with CFs (editable
+     without code changes).
+  4. frontend/ — User Interface: React Native app for case selection, hypothesis input, trace
+     visualization, and remediation display.
+
+
+
+Concept: Knowledge Base
+  2-Line Definition: Structured repository of domain knowledge: symptoms (testable conditions), goals
+    (hypotheses), and rules (IF-THEN links with certainty factors).
+  Key Files: backend/app/knowledge_base.py (loads/validates)<br>backend/data/rules.json (source data)
+  ────────────────────────────────────────
+  Concept: Evaluators
+  2-Line Definition: Pure, read-only functions that test one symptom against log events (e.g., pattern
+    match, threshold count, periodic beacon detection).
+  Key Files: backend/app/evaluators.py (4 evaluators + EVALUATORS registry)
+  ────────────────────────────────────────
+  Concept: Rules
+  2-Line Definition: goal ← condition₁ ∧ condition₂ … with a certainty factor (0–1); chainable —
+    conditions can be symptoms or sub-goals.
+  Key Files: backend/data/rules.json (7 rules: R1–R5b)<br>backend/app/knowledge_base.py:18-24 (Rule
+    dataclass)
+  ────────────────────────────────────────
+  Concept: Rules Validation
+  2-Line Definition: Startup checks: unknown evaluators/operators, CF bounds, missing symbols, and DFS
+    cycle detection to reject circular rule chains.
+  Key Files: backend/app/knowledge_base.py:37-69 (_validate())
+  ────────────────────────────────────────
+  Concept: Reasoning (Backward Chaining)
+  2-Line Definition: Recursively prove a goal by finding a rule whose every condition holds; memoize
+    results; propagate confidence as rule_cf × min(cond_cfs).
+  Key Files: backend/app/engine.py:32-80 (_Session.prove(), _prove_goal(), _prove_symptom())

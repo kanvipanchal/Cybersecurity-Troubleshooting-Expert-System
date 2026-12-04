@@ -57,7 +57,7 @@ export default function App() {
       <SafeAreaView className="flex-1 bg-ink">
         <StatusBar style="light" />
         <ScrollView contentContainerClassName="px-4 pb-16 pt-4 w-full max-w-3xl self-center">
-          <Text className="text-2xl font-bold text-white">Security troubleshooting assistant</Text>
+          <Text className="text-2xl font-bold text-white">Cybersecurity Troubleshooting Expert System</Text>
           <Text className="mt-1 text-sm text-mist">Pick a case, state a hypothesis, and see how the rules prove or reject it. All data is simulated.</Text>
 
           {loading ? <ActivityIndicator className="mt-10" color="#F5B544" /> : null}
