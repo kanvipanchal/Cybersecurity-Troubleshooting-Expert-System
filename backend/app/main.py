@@ -30,7 +30,7 @@ async def security_headers(request: Request, call_next):
 
 class DiagnoseRequest(BaseModel):
     incident_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,40}$")
-    goal: str = Field(pattern=r"^[a-z_]{1,40}$")
+    goal: str = Field(pattern=r"^[a-z0-9_]{1,40}$")
 
 
 @app.get("/api/health")

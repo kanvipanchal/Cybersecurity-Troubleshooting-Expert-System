@@ -33,5 +33,6 @@ def test_api():
     c = TestClient(app)
     assert c.get("/api/health").json()["status"] == "ok"
     assert c.post("/api/diagnose", json={"incident_id": "INC-003", "goal": "privilege_escalation"}).json()["proven"]
+    assert c.post("/api/diagnose", json={"incident_id": "INC-002", "goal": "c2_beaconing"}).json()["proven"]
     assert c.post("/api/diagnose", json={"incident_id": "../etc", "goal": "x"}).status_code == 422
     assert c.post("/api/diagnose", json={"incident_id": "INC-001", "goal": "nope"}).status_code == 400
