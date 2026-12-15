@@ -16,7 +16,7 @@ engine = InferenceEngine(kb)
 
 app = FastAPI(title="Cybersecurity Troubleshooting Expert System", version="1.0.0")
 
-origins = os.getenv("CORS_ORIGINS", "http://localhost:8081,http://127.0.0.1:8081,http://localhost:19006").split(",")
+origins = os.getenv("CORS_ORIGINS", "http://localhost:8083,http://127.0.0.1:8083,http://localhost:19006").split(",")
 app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in origins], allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
 
 
